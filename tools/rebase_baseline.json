@@ -1,0 +1,402 @@
+{
+ "__TEXT,__const+0x0": {
+  "decision": "numbers",
+  "why": "UTF-16 text (0x640061 is 'a d') and 16-bit pairs; no word is a function start or points at an object"
+ },
+ "__ZZNK37FTerrainVertexFactoryShaderParameters3SetEP7FShaderPK14FVertexFactoryRK10FSceneViewE24TessInterpDistanceValues": {
+  "decision": "numbers",
+  "why": "GL enums (0x8507/0x8508 stencil wrap ops, 0x8001 blend constant, 0x8ce0 GL_COLOR_ATTACHMENT0) and values 0x40 apart that start no function"
+ },
+ "__DATA,__const+0x0": {
+  "decision": "pointers",
+  "why": "UE3 vtables and class tables: 169,973 function starts and 615 string and data pointers; its few numbers are listed one by one as word: entries"
+ },
+ "__DATA,__data+0x0": {
+  "decision": "pointers",
+  "why": "function pointers, strings and cfstrings; its few numbers are listed one by one as word: entries"
+ },
+ "__ZZN5FName16GetIsInitializedEvE14bIsInitialized": {
+  "decision": "pointers",
+  "why": "155 function pointers; its few numbers are listed one by one as word: entries"
+ },
+ "__ZZN23AnimationEncodingFormat11TimeToIndexERK13UAnimSequencefjiRiS3_E13AlphaCacheOut": {
+  "decision": "pointers",
+  "why": "26 function pointers and 15 pointers to tables 0x40 apart in __data; its few numbers are listed one by one as word: entries"
+ },
+ "__ZGVZN15TStaticStateRHII17TStaticDepthStateILj0EL16ECompareFunction7EE24TES2RHIResourceReferenceIL17ERHIResourceTypes3EEE6GetRHIEvE8Resource": {
+  "decision": "pointers",
+  "why": "604 function pointers and 16 pointers into __data; its few numbers are listed one by one as word: entries"
+ },
+ "__ZGVZN15TStaticStateRHII19TStaticSamplerStateIL14ESamplerFilter0EL19ESamplerAddressMode0ELS2_0ELS2_0EL21ESamplerMipMapLODBias0EE24TES2RHIResourceReferenceIL17ERHIResourceTypes1EEE6GetRHIEvE8Resource": {
+  "decision": "pointers",
+  "why": "597 function pointers and 6 pointers into __data; its few numbers are listed one by one as word: entries"
+ },
+ "__ZGVZN19UNavigationMeshBase10RemovePolyEP16FNavMeshPolyBaseE13AdjacentPolys": {
+  "decision": "pointers",
+  "why": "7 function pointers and 27 pointers into __TEXT,__const; its few numbers are listed one by one as word: entries"
+ },
+ "__ZGVZNK19FNULLSceneInterface27GetWindSources_RenderThreadEvE15NullWindSources": {
+  "decision": "pointers",
+  "why": "130 function pointers; its few numbers are listed one by one as word: entries"
+ },
+ "__ZZN22FNetControlMessageInfo16CheckInitializedEvE12bInitialized": {
+  "decision": "pointers",
+  "why": "344 function pointers and 393 string pointers; its few numbers are listed one by one as word: entries"
+ },
+ "word:0x8df23c": {
+  "decision": "numbers",
+  "why": "power-of-two flags beside 0x2000000, 0x80000000 and 0x100 in a flag table"
+ },
+ "word:0x8df260": {
+  "decision": "numbers",
+  "why": "power-of-two flags beside 0x2000000, 0x80000000 and 0x100 in a flag table"
+ },
+ "word:0x8df280": {
+  "decision": "numbers",
+  "why": "power-of-two flags beside 0x2000000, 0x80000000 and 0x100 in a flag table"
+ },
+ "word:0x8df29c": {
+  "decision": "numbers",
+  "why": "power-of-two flags beside 0x2000000, 0x80000000 and 0x100 in a flag table"
+ },
+ "word:0x8df2bc": {
+  "decision": "numbers",
+  "why": "power-of-two flags beside 0x2000000, 0x80000000 and 0x100 in a flag table"
+ },
+ "word:0x8df2d8": {
+  "decision": "numbers",
+  "why": "power-of-two flags beside 0x2000000, 0x80000000 and 0x100 in a flag table"
+ },
+ "word:0x8df328": {
+  "decision": "numbers",
+  "why": "power-of-two flags beside 0x2000000, 0x80000000 and 0x100 in a flag table"
+ },
+ "word:0x8df350": {
+  "decision": "numbers",
+  "why": "power-of-two flags beside 0x2000000, 0x80000000 and 0x100 in a flag table"
+ },
+ "word:0x8df35c": {
+  "decision": "numbers",
+  "why": "power-of-two flags beside 0x2000000, 0x80000000 and 0x100 in a flag table"
+ },
+ "word:0x8df364": {
+  "decision": "numbers",
+  "why": "power-of-two flags beside 0x2000000, 0x80000000 and 0x100 in a flag table"
+ },
+ "word:0x8df374": {
+  "decision": "numbers",
+  "why": "power-of-two flags beside 0x2000000, 0x80000000 and 0x100 in a flag table"
+ },
+ "word:0x947aec": {
+  "decision": "numbers",
+  "why": "flag values beside 0x1, 0xffffffff"
+ },
+ "word:0x947b00": {
+  "decision": "numbers",
+  "why": "flag values beside 0x1, 0xffffffff"
+ },
+ "word:0x9495b4": {
+  "decision": "numbers",
+  "why": "a table of powers of two from 0x800 up to 0x4000000"
+ },
+ "word:0x9495b8": {
+  "decision": "numbers",
+  "why": "a table of powers of two from 0x800 up to 0x4000000"
+ },
+ "word:0x9495bc": {
+  "decision": "numbers",
+  "why": "a table of powers of two from 0x800 up to 0x4000000"
+ },
+ "word:0x9495c0": {
+  "decision": "numbers",
+  "why": "a table of powers of two from 0x800 up to 0x4000000"
+ },
+ "word:0x9495c4": {
+  "decision": "numbers",
+  "why": "a table of powers of two from 0x800 up to 0x4000000"
+ },
+ "word:0x9495c8": {
+  "decision": "numbers",
+  "why": "a table of powers of two from 0x800 up to 0x4000000"
+ },
+ "word:0x9495cc": {
+  "decision": "numbers",
+  "why": "a table of powers of two from 0x800 up to 0x4000000"
+ },
+ "word:0x9495d0": {
+  "decision": "numbers",
+  "why": "a table of powers of two from 0x800 up to 0x4000000"
+ },
+ "word:0x9495d4": {
+  "decision": "numbers",
+  "why": "a table of powers of two from 0x800 up to 0x4000000"
+ },
+ "word:0x9495d8": {
+  "decision": "numbers",
+  "why": "a table of powers of two from 0x800 up to 0x4000000"
+ },
+ "word:0x94983c": {
+  "decision": "numbers",
+  "why": "among small counts (0x1f23, 0x1b7e, 0xc05, 0x314); starts no function"
+ },
+ "word:0x95f520": {
+  "decision": "numbers",
+  "why": "small numbers beside 0x3, 0x1 and -1.0f (0xbf800000)"
+ },
+ "word:0x95f528": {
+  "decision": "numbers",
+  "why": "small numbers beside 0x3, 0x1 and -1.0f (0xbf800000)"
+ },
+ "word:0x962d88": {
+  "decision": "numbers",
+  "why": "GL PVRTC format IDs beside GL_RGBA (0x1908) and GL_UNSIGNED_BYTE (0x1401)"
+ },
+ "word:0x962d98": {
+  "decision": "numbers",
+  "why": "GL PVRTC format IDs beside GL_RGBA (0x1908) and GL_UNSIGNED_BYTE (0x1401)"
+ },
+ "word:0x962da8": {
+  "decision": "numbers",
+  "why": "GL PVRTC format IDs beside GL_RGBA (0x1908) and GL_UNSIGNED_BYTE (0x1401)"
+ },
+ "value:0x79726f": {
+  "decision": "numbers",
+  "why": "four text bytes stored as one word: 'ory' and the ending zero, right after 'Fact', 1 place"
+ },
+ "value:0x797472": {
+  "decision": "numbers",
+  "why": "four text bytes stored as one word: 'rty' and the ending zero, right after the first 8 letters of IntProperty, 1 place"
+ },
+ "value:0x7fe000": {
+  "decision": "numbers",
+  "why": "mask for a half float's mantissa: and with the value shifted left 13, turning a 16-bit float into a 32-bit one, 67 places"
+ },
+ "value:0x7fffc0": {
+  "decision": "pointers",
+  "why": "start of the wide string \"Velocity\" in __const"
+ },
+ "value:0x800004": {
+  "decision": "pointers",
+  "why": "start of the wide string \"DrawScale\" in __const"
+ },
+ "value:0x800013": {
+  "decision": "numbers",
+  "why": "bit mask of the space characters (tab, new line, return, space), tested with 1 << (character - 9), 1 place"
+ },
+ "value:0x800140": {
+  "decision": "pointers",
+  "why": "start of the wide string \"Instigator\" in __const"
+ },
+ "value:0x800180": {
+  "decision": "pointers",
+  "why": "start of the wide string \"RemoteRole\" in __const"
+ },
+ "value:0x800880": {
+  "decision": "pointers",
+  "why": "start of the wide string \"TargetViewRotation\" in __const"
+ },
+ "value:0x801100": {
+  "decision": "pointers",
+  "why": "start of the wide string \"bIsPlaying\" in __const"
+ },
+ "value:0x801400": {
+  "decision": "pointers",
+  "why": "start of the wide string \"Group\" in __const"
+ },
+ "value:0x802200": {
+  "decision": "pointers",
+  "why": "start of the wide string \"SceneCoordinate2ScaleBias\" in __const"
+ },
+ "value:0x808000": {
+  "decision": "numbers",
+  "why": "flag bits tested with tst against an object's flags word, 2 places"
+ },
+ "value:0x80a000": {
+  "decision": "pointers",
+  "why": "start of the wide string \"UDistributionVectorUniformCurve\" in __const"
+ },
+ "value:0x80a1b0": {
+  "decision": "pointers",
+  "why": "start of the wide string \"<uninitialized>\" in __const"
+ },
+ "value:0x810200": {
+  "decision": "pointers",
+  "why": "start of the wide string \"RefreshMembersList\" in __const"
+ },
+ "value:0x818000": {
+  "decision": "pointers",
+  "why": "start of the wide string \"Engine\" in __const"
+ },
+ "value:0x87cda0": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x87f4b0": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x880000": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x880004": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x880008": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x880010": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x880020": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x880040": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x880080": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x880100": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x880200": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x880400": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x880800": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x881000": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x881bc0": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x882000": {
+  "decision": "pointers",
+  "why": "a __nl_symbol_ptr entry, read with ldr to get the symbol's address"
+ },
+ "value:0x8890f0": {
+  "decision": "pointers",
+  "why": "start of a C++ class's virtual function table: two zero words, then functions; the code adds an offset to it"
+ },
+ "value:0x8adae0": {
+  "decision": "pointers",
+  "why": "start of a C++ class's virtual function table: two zero words, then functions; the code adds an offset to it"
+ },
+ "value:0x8b9e30": {
+  "decision": "pointers",
+  "why": "start of a C++ class's virtual function table: two zero words, then functions; the code adds an offset to it"
+ },
+ "value:0x8e5d50": {
+  "decision": "pointers",
+  "why": "start of a C++ class's virtual function table: two zero words, then functions; the code adds an offset to it"
+ },
+ "value:0x908000": {
+  "decision": "pointers",
+  "why": "start of a C++ class's virtual function table: two zero words, then functions; the code adds an offset to it"
+ },
+ "value:0x92ca20": {
+  "decision": "pointers",
+  "why": "start of a C++ class's virtual function table: two zero words, then functions; the code adds an offset to it"
+ },
+ "value:0x9450c0": {
+  "decision": "pointers",
+  "why": "selector reference of initWithRequest:delegate:startImmediately:, read with ldr"
+ },
+ "value:0x962580": {
+  "decision": "pointers",
+  "why": "a __data entry that holds a function pointer, its address passed to a function"
+ },
+ "value:0x970fe0": {
+  "decision": "pointers",
+  "why": "a global vector in __bss: read and written through, or passed as an argument, in all 17 places"
+ },
+ "value:0x98967e": {
+  "decision": "numbers",
+  "why": "9,999,998: a path cost is compared with it to tell a blocked path, 3 places"
+ },
+ "value:0x98967f": {
+  "decision": "numbers",
+  "why": "9,999,999: one under the blocked path cost, compared with path costs, 6 places"
+ },
+ "value:0x989680": {
+  "decision": "numbers",
+  "why": "10,000,000: the path cost that means blocked: returned, stored or compared, 32 places"
+ },
+ "value:0xa00000": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa00008": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa00010": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa00020": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa00040": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa00080": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa00100": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa00200": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa00400": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa00800": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa01000": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa01090": {
+  "decision": "pointers",
+  "why": "a global in __common the code stores two words into (strd)"
+ },
+ "value:0xa0d3e0": {
+  "decision": "pointers",
+  "why": "a global in __common, read or written through in all 4 places"
+ },
+ "code:0x53f250": {
+  "decision": "pointers",
+  "why": "0xa02000 here is a global in __common the code stores two words into (strd)"
+ },
+ "code:0x56d3cc": {
+  "decision": "numbers",
+  "why": "0xa02000 here is three flag bits: and with a flags word, then compared with 0x2000"
+ }
+}
