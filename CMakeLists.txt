@@ -13,7 +13,7 @@ include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
 set(VITA_APP_NAME "Infinity Blade")
 set(VITA_TITLEID "INBL00001")
-set(VITA_VERSION "01.00")
+set(VITA_VERSION "01.01")
 # the version the auto-updater compares (src/config.h) must be the same one: 1.0 is 01.00, 1.0.1 is 01.01
 file(STRINGS ${CMAKE_SOURCE_DIR}/src/config.h PORT_VERSION REGEX "define PORT_VERSION")
 string(REGEX REPLACE ".*\"([0-9])[.]([0-9])[.]?([0-9]?)\".*" "0\\1.\\2\\3" PORT_VERSION "${PORT_VERSION}")
