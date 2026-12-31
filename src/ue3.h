@@ -16,7 +16,7 @@ int ue_is(uintptr_t obj, const char *cls);
 int ue_prop(uintptr_t obj, const char *name);
 
 /* the port reads on the main thread while the game's thread runs, and the game can free what is being read (a fight
- * started again: build 59 followed a pointer in an object that was gone, and crashed). So nothing outside the
+ * started again: the port once followed a pointer in an object that was gone, and crashed). So nothing outside the
  * memory the game keeps its objects in (the C heap) and its own data is ever read or written: a read there gives 0,
  * and a pointer to there isn't followed */
 #define UE_ROOM 0x8000u /* an object never starts this near the end */

@@ -30,7 +30,7 @@ import zipfile
 
 APP = 'Payload/SwordGame.app/'
 EXTRA = ['Default.m4v', 'Default.png', 'Default-568h@2x.png', 'Default-Landscape.png', 'LoadingImage.png',
-         'Start.png', 'MapLoad.png', 'IB-logo_final.png']
+         'MapLoad.png', 'IB-logo_final.png']
 
 
 def wanted(z):

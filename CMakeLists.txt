@@ -13,7 +13,7 @@ include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
 set(VITA_APP_NAME "Infinity Blade")
 set(VITA_TITLEID "INBL00001")
-set(VITA_VERSION "01.01")
+set(VITA_VERSION "01.02")
 # the version the auto-updater compares (src/config.h) must be the same one: 1.0 is 01.00, 1.0.1 is 01.01
 file(STRINGS ${CMAKE_SOURCE_DIR}/src/config.h PORT_VERSION REGEX "define PORT_VERSION")
 string(REGEX REPLACE ".*\"([0-9])[.]([0-9])[.]?([0-9]?)\".*" "0\\1.\\2\\3" PORT_VERSION "${PORT_VERSION}")
@@ -31,10 +31,11 @@ set(VITA_MKSFOEX_FLAGS "-d ATTRIBUTE2=12 -s CONTENT_ID=EP9000-INBL00001_00-00000
 set(IOSLOADER_DIR "${CMAKE_SOURCE_DIR}/../iOSLoader" CACHE PATH "the iOSLoader folder")
 add_subdirectory(${IOSLOADER_DIR} iosloader)
 
-add_executable(infinityblade.elf src/main.c src/controls.c src/achievements.c src/menus.c src/touch.c src/ue3.c src/render_thread.c
+add_executable(infinityblade.elf src/main.c src/controls.c src/achievements.c src/menus.c src/touch.c src/ue3.c src/render_thread.c src/startup.c
   src/updater.c src/update_util.c)
 target_compile_options(infinityblade.elf PRIVATE -std=gnu17 -Wall -O2)
-target_link_options(infinityblade.elf PRIVATE -Wl,-q)
+# --wrap: the intro video's sound goes through startup.c, which fades it out
+target_link_options(infinityblade.elf PRIVATE -Wl,-q -Wl,--wrap=ios_movie_mix)
 target_link_libraries(infinityblade.elf iosloader
   # auto-updater (updater.c): network, HTTPS, the package installer
   SceNet_stub SceNetCtl_stub SceHttp_stub SceSsl_stub ScePromoterUtil_stub)
@@ -118,6 +119,19 @@ vita_create_vpk(InfinityBlade.vpk ${VITA_TITLEID} eboot.bin
   FILE ${CMAKE_BINARY_DIR}/updater_param.sfo updater/param.sfo
   ${LIVEAREA}
 )
+
+# Every firmware homebrew runs on (3.60 to 3.74): what the two programs take from Sony's modules is there on each, read
+# from the firmwares' own files. Only where those files are (they are Sony's, and not in the repository)
+set(FIRMWARE_TOOLS "$ENV{HOME}/Downloads/vita-firmware/tools" CACHE PATH "the firmware check")
+if(EXISTS ${FIRMWARE_TOOLS}/check_firmwares.py)
+  add_custom_target(check_firmwares ALL
+    COMMAND python3 -B ${FIRMWARE_TOOLS}/check_firmwares.py --project ${CMAKE_SOURCE_DIR}
+            --elf ${CMAKE_BINARY_DIR}/infinityblade.elf.velf --elf ${CMAKE_BINARY_DIR}/ib_update_helper.velf --battery
+    COMMENT "Checking against every firmware")
+  add_dependencies(check_firmwares InfinityBlade.vpk-vpk)
+else()
+  message(STATUS "No firmware check: ${FIRMWARE_TOOLS} isn't there")
+endif()
 
 # make send: the new eboot.bin into the installed app (ux0:app/INBL00001) and
 # the VPK into ux0:VPK, over VitaShell's FTP (press SELECT in VitaShell first);

@@ -10,6 +10,9 @@ void ib_menus_poll(uintptr_t top, uintptr_t stack, int n, uintptr_t curl, int st
 int ib_menus_bloodline(void);
 /* where confirm presses: 1 with the highlighted button's middle; 0 when the menu has none; -1 for nothing at all */
 int ib_menus_confirm(float *x, float *y);
+int ib_menus_picked(void);                            /* the player has moved the highlight to one of its buttons */
+int ib_menus_frame(float r[4], float *alpha);         /* ios_port.frame_at: what is lit with no words of its own */
+void ib_menus_tap_at(float x, float y);               /* a tap of the port's own there, next */
 int ib_menus_start(float *x, float *y, float *alpha); /* ios_port.sign_at */
 int ib_menus_tap(float *x, float *y);              /* ios_port.tap */
 int ib_menus_finger(float x, float y, int down);   /* ios_port.finger */

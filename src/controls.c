@@ -8,6 +8,7 @@
  *
  * Everything here was read from the 1.4.3 executable (armv7) and is checked before use: the two vtable entries
  * hooked must hold the game's own function, or nothing is hooked and the buttons keep their fixed spots. */
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -42,7 +43,7 @@
 #define Z_STATE 0x3d     /* 0 inactive, 1 activating, 2 active, 3 deactivating */
 #define Z_RECT 0x84      /* X, Y, SizeX, SizeY, in the viewport's pixels */
 /* UMobileMenuScene and UMobileMenuObject (the touch code, 0x700770, and the scene's object test, 0x702680); the
- * objects' rects (Left, Top, Width, Height at 0x40, on the screen) matched the screenshots in test 48 (the defeat
+ * objects' rects (Left, Top, Width, Height at 0x40, on the screen) matched its screens (the defeat
  * screen's two buttons, the pause menu's bar). Flags: 0x1000 active, 0x2000 hidden. The D-pad: menus.c */
 #define S_OBJECTS 0x48
 #define O_FLAGS 0x3c
@@ -106,6 +107,7 @@ void ib_controls_install(void) {
   ue_install(slide);
   ib_achievements_install(slide);
   ib_render_thread_install(slide);
+  ib_startup_install(slide);
   int enter = SCE_SYSTEM_PARAM_ENTER_BUTTON_CROSS;
   if (sceAppUtilSystemParamGetInt(SCE_SYSTEM_PARAM_ID_ENTER_BUTTON, &enter) >= 0 &&
       enter == SCE_SYSTEM_PARAM_ENTER_BUTTON_CIRCLE)
@@ -214,15 +216,15 @@ static void log_group(const char *name, int g, uintptr_t zones, int nz) {
 
 /* the top menu scene's buttons the port presses itself: the pause menu's "carry on" area (the game under the
  * bar: one button the screen's width, from below the bar down) and the page curl at the bottom right (103x90 at
- * 857,454 on every page that has one, test 48) */
+ * 857,454 on every page that has one) */
 static void read_menus(uintptr_t pi) {
   uintptr_t menus = rd(pi + PI_MENUS);
   int n = (int)rd(pi + PI_MENUS + 4);
   if (n <= 0 || n > 16 || !ok(menus) || !ok(rd(menus)))
     return;
   uintptr_t sc = rd(menus);
-  /* with a tutorial's words up the sticks and buttons work what is under them: the fight (test 54), or the skill points
-   * it tells the player to spend (test 56) */
+  /* with a tutorial's words up the sticks and buttons work what is under them: the fight, or the skill points
+   * it tells the player to spend */
   if (ib_menus_words(sc)) {
     sc = n > 1 ? rd(menus + 4) : 0;
     if (!ok(sc))
@@ -262,14 +264,78 @@ static int press_resume(float *x, float *y) {
   return 1;
 }
 
+/* A circle or a treasure chosen with confirm. The game takes a short touch that keeps within a small distance, and tries what is under
+ * its end; but the view still turns while the stick is held (at the end of its reach too) and glides on after it, and the
+ * circle with it, so a finger put down at once could end beside it. So the look stick's finger, and the player's own, go first, the circle is
+ * waited for until it stands still (a treasure is looked up at every fourth poll), and it is tapped once, however long the button is held */
+static struct {
+  int polls, still, after; /* waited; how many of them it stood still; since the tap, 0 for none */
+  int treasure;
+  float x, y;
+  uint32_t button;
+  uint64_t held; /* when the button was last asked for */
+} aim;
+static void aim_step(void) {
+  static int said;
+  if (aim.after && ++aim.after > 40) {
+    aim.after = 0;
+    float x = aim.x, y = aim.y;
+    if (!aim.treasure && now.choosing && ib_touch_circle_near(&x, &y) && hypotf(x - aim.x, y - aim.y) < 20 && said++ < 60)
+      ios_log("[touch] the circle at %.0f,%.0f is still there after its tap at %.0f,%.0f", (double)x, (double)y, (double)aim.x,
+              (double)aim.y);
+  }
+  if (!aim.polls)
+    return;
+  aim.polls++;
+  if (aim.treasure && aim.polls % 4)
+    return;
+  float x = aim.x, y = aim.y;
+  if (!(aim.treasure ? ib_touch_treasure(&x, &y) : now.choosing && ib_touch_circle_near(&x, &y))) {
+    ios_log("[touch] what was to be tapped went");
+    aim.polls = 0;
+    return;
+  }
+  aim.still = hypotf(x - aim.x, y - aim.y) < 2 ? aim.still + 1 : 0;
+  aim.x = x, aim.y = y;
+  if (aim.polls > 40 || aim.still >= (aim.treasure ? 1 : 3)) {
+    if (said++ < 60) {
+      float cx = x, cy = y;
+      int near = aim.treasure && ib_touch_circle_near(&cx, &cy); /* one so near it could be tapped in its place */
+      ios_log("[touch] the %s at %.0f,%.0f tapped after %d polls%s", aim.treasure ? "treasure" : "circle", (double)x, (double)y,
+              aim.polls, near ? "" : aim.treasure ? ", no circle shows" : "");
+      if (near)
+        ios_log("[touch]   the nearest circle: %.0f,%.0f", (double)cx, (double)cy);
+    }
+    ib_menus_tap_at(x, y);
+    aim.polls = 0, aim.after = 1;
+  }
+}
+static int aiming(void) { return aim.polls || (aim.after && aim.after < 8); } /* the tap: 3 polls down, 3 up */
+
+static int aim_at(uint32_t button, int treasure, float x, float y) {
+  if (!aiming())
+    aim.polls = 1, aim.still = aim.after = 0, aim.treasure = treasure, aim.x = x, aim.y = y;
+  aim.button = button, aim.held = sceKernelGetProcessTimeWide();
+  return 0; /* no finger for the button itself */
+}
+
 static uint32_t pad_was, pad_now; /* the buttons at the last touch poll and this one */
+static int start_rests;           /* START has been held since the start-up video: nothing until it is let go */
+static void read_controls(void);
 void ib_controls_poll(void) {
+  read_controls();
+  aim_step();
+}
+static void read_controls(void) {
   ib_render_thread_poll();
   uintptr_t pi = ib_input_obj;
   SceCtrlData pad;
   pad_was = pad_now;
   if (sceCtrlPeekBufferPositive(0, &pad, 1) > 0)
     pad_now = pad.buttons;
+  int startup = ios_startup_showing();
+  start_rests = (pad_now & SCE_CTRL_START) && (startup || start_rests);
+  ib_startup_poll(pad_now & ~pad_was & SCE_CTRL_START);
   memset(&now, 0, sizeof(now));
   /* while a picture is over the game (it is loading) no button presses anything of the game's, and its objects come and
    * go; an object that is gone no longer starts with its functions' table */
@@ -278,7 +344,7 @@ void ib_controls_poll(void) {
   if (gone != was_gone && pi && lines < 60)
     lines++, ios_log("[controls] the game's touch input is %s", gone ? "gone" : "there");
   was_gone = gone;
-  if (gone || ios_startup_showing()) {
+  if (gone || startup) {
     ib_menus_poll(0, 0, 0, 0, 1);
     return;
   }
@@ -291,7 +357,7 @@ void ib_controls_poll(void) {
   }
   now.vx = rdf(pi + PI_VIEW), now.vy = rdf(pi + PI_VIEW + 4);
   read_menus(pi);
-  ib_menus_poll(now.top, rd(pi + PI_MENUS), now.top ? (int)rd(pi + PI_MENUS + 4) : 0, now.curl, ios_startup_showing());
+  ib_menus_poll(now.top, rd(pi + PI_MENUS), now.top ? (int)rd(pi + PI_MENUS + 4) : 0, now.curl, startup);
   now.known = -1;
   uintptr_t gd = rd(pi + PI_GROUPS);
   int ng = (int)rd(pi + PI_GROUPS + 4), cur = (int)rd(pi + PI_GROUP);
@@ -343,15 +409,26 @@ static int press(int kind, float *x, float *y) {
 }
 
 /* the left stick slashes in a fight and draws spells, and nowhere else (elsewhere its swipe dragged the view round;
- * in the menus it moves the choice, as the D-pad does); the right stick looks around */
+ * in the menus it moves the choice, as the D-pad does); the right stick looks around, and rests in the menus, where its
+ * finger dragged the lists */
 int ib_sticks_rest(void) {
+  if (aiming()) /* a finger of the player's turning the view made a tap miss as well */
+    return IOS_LEFT_STICK | IOS_RIGHT_STICK | IOS_FINGERS;
   if (ib_menus_bloodline())
     return IOS_LEFT_STICK | IOS_RIGHT_STICK;
   if (now.top && !now.choosing)
-    return IOS_LEFT_STICK;
+    return IOS_LEFT_STICK | (now.zone[Z_LOOK] ? 0 : IOS_RIGHT_STICK);
   if (now.known <= 0)
     return 0;
   return now.zone[Z_HOLD] || now.zone[Z_BSWIPE] || now.zone[Z_MAGICZONE] || now.zone[Z_GESTURE] ? 0 : IOS_LEFT_STICK;
+}
+
+/* where the look stick's finger goes down. Between fights and in cutscenes (ChoiceZone, LookZone: SwordPC.InitInputSystem gives
+ * both their OnTapDelegate) the game taps what is under a finger when it is lifted, within MobileMinHoldForTap (0.4 s) and
+ * TapDistanceConstraint (5 pixels) of going down (0x701a98): a small, short push of the stick chose the circle in the
+ * middle. A finger that ends cancelled taps nothing (0x7014fe) */
+int ib_look_spot(float *x, float *y) {
+  return now.zone[Z_CHOICE] || now.zone[Z_LOOK] ? LOOK_TAPS : ib_touch_look(x, y);
 }
 
 /* a spot found when the button goes down stays its finger's until it is let go: what it pressed goes at once, and
@@ -387,13 +464,9 @@ static int hold_spot(uint32_t button, float x, float y) {
 }
 
 int ib_button_spot(uint32_t button, float *x, float *y) {
-  if (ios_startup_showing()) { /* the start-up picture: START presses its ▶ (the game's Start.png,
-                                  StartButtonView), as on Sony's title screens; nothing else does */
-    if (button != SCE_CTRL_START)
-      return 0;
-    *x = 851, *y = 447;
-    return 1;
-  }
+  if (ios_startup_showing() || (button == SCE_CTRL_START && start_rests)) /* the start-up picture and video: nothing on
+                                                                             them to press (START: startup.c) */
+    return 0;
   if (held_spot(button, x, y))
     return 1;
   /* "Start Bloodline 2" inside the game: a finger anywhere in its middle starts it, and START alone gets one there, as
@@ -406,11 +479,27 @@ int ib_button_spot(uint32_t button, float *x, float *y) {
   }
   int fresh = new_press(button); /* what shows for a moment, or is looked for, only at the press itself: a block held
                                     when a weak spot appears stays a block */
-  /* in a fight, the weak spot that shows on the enemy for a moment (touch.c); on the way, ✕ stays a tap on the
-   * middle: the player looks at a circle with the right stick and presses */
+  /* in a fight, the weak spot that shows on the enemy for a moment (touch.c) */
   if (button == SCE_CTRL_CROSS && fresh && now.known > 0 && !now.top && !now.zone[Z_CLASH] && !now.zone[Z_CHOICE] &&
       ib_touch_circle(x, y))
     return hold_spot(button, *x, *y);
+  /* where to go, whom to fight, or the gold, potion or treasure to pick up: the one nearest the middle, with the player's
+   * or the enemy's info up too, unless the D-pad has picked one of its buttons. All on one button: picked up with square,
+   * a potion was drunk in place of it when both showed */
+  if ((button == confirm_btn || (button == SCE_CTRL_CROSS && !now.top)) && fresh &&
+      (now.choosing || (!now.top && now.zone[Z_LOOK] && !now.zone[Z_BLOCK])) && !ib_menus_picked()) {
+    float tx = 480, ty = 272;
+    int circle = now.choosing && ib_touch_circle(x, y), treasure = ib_touch_treasure(&tx, &ty);
+    if (treasure && (!circle || hypotf(tx - 480, ty - 272) < hypotf(*x - 480, *y - 272)))
+      return aim_at(button, 1, tx, ty);
+    if (circle)
+      return aim_at(button, 0, *x, *y);
+  }
+  uint64_t t = sceKernelGetProcessTimeWide();
+  if (button == aim.button && t - aim.held < 100000) { /* still held: its press was the tap's */
+    aim.held = t;
+    return 0;
+  }
   /* back closes the enemy's info, as its own button does */
   if (button == back_btn && fresh && ib_menus_is("SwordBossInfoPopupScene") && press(Z_BOSSINFO, x, y))
     return hold_spot(button, *x, *y);
@@ -441,7 +530,7 @@ int ib_button_spot(uint32_t button, float *x, float *y) {
   switch (button) {
   case SCE_CTRL_CROSS: /* a clash's mash, the boss's recovery tap; in a fight the shield, which blocks at once and for a
                           moment at least, as a finger on it does: the middle, used before, blocks only once held for
-                          0.15 s (PreBlockCenter), so quick presses did nothing (test 57); else the middle (continue,
+                          0.15 s (PreBlockCenter), so quick presses did nothing; else the middle (continue,
                           aim) */
     if (press(Z_CLASH, x, y) || press(Z_BTAP, x, y))
       return 1;
@@ -449,18 +538,17 @@ int ib_button_spot(uint32_t button, float *x, float *y) {
       return hold_spot(button, *x, *y);
     return 1;
   case SCE_CTRL_START: /* the pause button; held, it stays there: the pause menu closing or opening under it doesn't move
-                          the finger on to the other's button (test 54: the arena's pause menu came straight back) */
+                          the finger on to the other's button (the arena's pause menu came straight back) */
     return press(Z_PAUSE, x, y) && hold_spot(button, *x, *y);
   case SCE_CTRL_LTRIGGER:
     return press(Z_DODGE_L, x, y);
   case SCE_CTRL_RTRIGGER: /* dodges right in a fight, fast-forwards a cutscene */
     return press(Z_DODGE_R, x, y) || press(Z_SKIP, x, y);
   case SCE_CTRL_SQUARE:
-    /* the super move; with the health potion on the screen, drinks it; else picks up the gold, potion or treasure in
-     * view */
+    /* the super move; with the health potion's button on the screen, drinks it */
     if (press(Z_SUPER, x, y) || press(Z_BSUPER, x, y))
       return 1;
-    return fresh && (ib_menus_heal(x, y) || ((!now.top || now.choosing) && ib_touch_treasure(x, y))) && hold_spot(button, *x, *y);
+    return fresh && ib_menus_heal(x, y) && hold_spot(button, *x, *y);
   case SCE_CTRL_TRIANGLE:
     /* magic; before a fight, what is known of the enemy (again: closes it) */
     if (press(Z_MAGIC, x, y) || press(Z_BSPECIAL, x, y))

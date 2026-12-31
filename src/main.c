@@ -43,9 +43,8 @@ static const ios_button buttons[] = {
 };
 
 /* the frame rate: the game smooths its frame rate up to 35 (Engine.Engine's MaxSmoothedFrameRate), which doesn't
- * divide the Vita's 60 Hz screen, so its frames came unevenly; a steady 30 (every second refresh) held with 0
- * late frames in tests 46-49. 60 (every refresh) held at 59.9 in test 50, the game's own work 8-16 ms a frame
- * and slow frames only at loading screens, and felt a lot smoother: kept. Same length as the game's own values (port rule: its file keeps its size) */
+ * divide the Vita's 60 Hz screen, so its frames came unevenly; a steady 30 (every second refresh) held with no late
+ * frames. 60 (every refresh) held at 59.9, the game's own work 8-16 ms a frame, and slow frames only at loading screens, and felt a lot smoother: kept. Same length as the game's own values (port rule: its file keeps its size) */
 static const ios_setting settings[] = {
   {"Engine.Engine", "MaxSmoothedFrameRate", "60"},
   {"Engine.Client", "MinDesiredFrameRate", "60.000000"},
@@ -88,11 +87,10 @@ static const char bug_popup[] =
     "\x00\x1f"
     "Discord: rodingley\n"
     "Instagram: @rodingley\n"
-    "Send ux0:data/InfinityBlade/log.txt"
+    "Send logs from ux0:data/InfinityBlade"
     "\x00\x4a\x16\x06\xd2\x0b\x00\x78\x1e\x00\x00\x00\x78\x1e\x00\x00\x00\x78\x1e\x00\x00\x00\x78\x1e"
     "\x00\x00\x00\x78\x1e\x00\x00\x00\x78\x1e\x00\x00\x00\x78\x1e\x00\x00\x00\x78\x1e\x00\x00\x00\x78"
-    "\x1e\x00\x00\x00\x78\x1e\x00\x00\x00\x78\x1e\x00\x00\x00\x78\x1e\x00\x00\x00\x78\x1e\x00\x00\x0b"
-    "\x0b";
+    "\x1e\x00\x00\x00\x78\x1e\x00\x00\x00\x78\x1e\x00\x00\x00\x78\x1e\x00\x00\x00\x78\x1e\x00\x00";
 _Static_assert(sizeof(bug_popup) == 230 + 1, "the script's own length");
 static const ios_file_patch patches[] = {
   /* the pause menu's Infinity Blade II icon becomes "Found a bug?": the game's own blue "!" (B_UI.B_SwordHUD, the
@@ -113,12 +111,12 @@ static const ios_file_patch patches[] = {
   TUTORIAL_BUTTON_PATCHES
 };
 
-/* what the port reads of the 1.4.3 app: 528 files, 974 MB; the iPad's movie and pictures, the icons and the code
+/* what the port reads of the 1.4.3 app: 527 files, 974 MB; the iPad's movie and pictures, the icons and the code
  * signature stay in the IPA (the same files as tools/send_data.py) */
 static const char *const ipa_needs[] = {
   "Info.plist", "IPhoneTOC*.txt", "CookedIPhone/", "Engine/", "*.mp3",
   "Default.m4v", "Default.png", "Default-568h@2x.png", "Default-Landscape.png",
-  "LoadingImage.png", "Start.png", "MapLoad.png", "IB-logo_final.png", NULL,
+  "LoadingImage.png", "MapLoad.png", "IB-logo_final.png", NULL,
 };
 static const char *const must_have[] = {
   "Info.plist", "IPhoneTOC.txt", "CookedIPhone/SwordGame.xxx", "Default.png", NULL,
@@ -154,7 +152,7 @@ static const ios_port infinity_blade = {
   .texts = tutorial_texts,
   .n_texts = sizeof(tutorial_texts) / sizeof(tutorial_texts[0]),
   .texts_room = {"Tutorial", "ContentPack_"}, /* the update news, never shown (first_defaults) */
-  .vsync_interval = 1, /* 60 a second, a new frame every screen refresh (test 50) */
+  .vsync_interval = 1, /* 60 a second, a new frame every screen refresh */
   /* the game's own profile for the iPhone 4S (the device it's told it runs on) asks for anti-aliasing
    * (MobileEnableMSAA=True): the Vita's GPU does it in hardware */
   .msaa = 4,
@@ -165,6 +163,7 @@ static const ios_port infinity_blade = {
   .poll = ib_controls_poll,
   .button_spot = ib_button_spot,
   .pause_spot = ib_pause_spot,
+  .look_spot = ib_look_spot, /* a small push of the look stick taps nothing */
   .draw_area = ib_draw_area, /* the left stick draws spells' symbols */
   .paused = ib_paused,
   .busy = ib_busy,
@@ -173,6 +172,8 @@ static const ios_port infinity_blade = {
   .sign = "app0:start.png", /* the START button on the game's title (tools/make_start_button.py) */
   .sign_at = ib_menus_start,
   .finger = ib_menus_finger, /* a tap moves the menus' highlight */
+  .frame_at = ib_menus_frame,
+  .frame_color = 0xff9514, /* the game's orange, as its lit words show (menus.c) */
   .file_patches = patches,
   .n_file_patches = sizeof(patches) / sizeof(patches[0]),
   .trophies = PORT_TROPHIES, /* the game's achievements (achievements.c); 61-64 are online ones, left out */

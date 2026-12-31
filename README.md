@@ -10,7 +10,7 @@ What the port has:
 
 - Nothing to convert: copy the IPA to the Vita and the game unpacks it by itself.
 - The game's own files, unchanged, with its original textures.
-- 60 frames a second with 4x MSAA at the Vita's own 960 x 544, with no overclock.
+- Up to 60 frames a second with 4x MSAA at the Vita's own 960 x 544, with no overclock.
 - Buttons and sticks for everything in the game, menus included, and touch as on the phone.
 - The game's tips and tutorials show the Vita's buttons, in all 13 of its languages. The game follows the Vita's language.
 - 60 trophies and a Platinum, from the game's own achievements.
@@ -25,7 +25,7 @@ What is different from the phone version:
 
 ## Download and install
 
-Get `InfinityBlade_Vita_v1.0.1.zip` from the [Releases](../../releases) page. Its `README.txt` has the full step-by-step install guide. You need a PS Vita or PS TV with homebrew (3.60 to 3.74), taiHEN and VitaShell. Tested on a PCH-1000 with 3.65. In short:
+Get `InfinityBlade_Vita_v1.0.2.zip` from the [Releases](../../releases) page. Its `README.txt` has the full step-by-step install guide. You need a PS Vita or PS TV with homebrew (3.60 to 3.74), taiHEN and VitaShell. Tested on a PCH-1000 with 3.65. In short:
 
 1. Copy the newest `kubridge.skprx`, from [bythos14's page](https://github.com/bythos14/kubridge/releases), to `ur0:tai/`, add `ur0:tai/kubridge.skprx` under `*KERNEL` in `ur0:tai/config.txt` and restart the Vita.
 2. Have `libshacccg.suprx` in `ur0:data/` (the ShaRKBR33D app puts it there).
@@ -45,17 +45,17 @@ The manual and the trophies are inside `InfinityBlade.vpk`: there is nothing els
 | Left stick | Slashes. Pushed against the enemy's blow, it parries. After you call magic, it draws the spell's symbol. In menus, it moves the highlight |
 | Right stick | Looks around |
 | L / R | Dodge left and right. In the inventory and the store, hold L or R to pick a kind of item. R fast-forwards a cutscene |
-| X | Hold to block. Press to stab a weak spot, to push back when the swords lock, and to go to what you look at between fights. In menus, presses the highlighted button |
-| Square | Super attack. Between fights, drinks a health potion or picks up the treasure in view |
+| X | Hold to block. Press to stab a weak spot, to push back when the swords lock, and to choose the way or pick up treasure between fights. In menus, presses the highlighted button |
+| Square | Super attack. Between fights, drinks a health potion when one is offered |
 | Triangle | Magic. Before a fight, shows and hides what is known about the enemy |
 | O | Back, in menus |
 | D-pad | Moves the highlight in menus |
-| START | Starts the game, pauses and carries on |
+| START | Pauses and carries on. Starts a Bloodline |
 | Touch screen | Works everywhere, as on the phone |
 
 On a Vita set to O for OK, X and O swap in menus.
 
-### Known limits in 1.0.1
+### Known limits in 1.0.2
 
 - Loading screens are long, up to about 11 seconds.
 - Some fights run at around 50 frames a second.
@@ -72,13 +72,13 @@ Progress is saved in `ux0:data/InfinityBlade/Documents/` and the options in `ux0
 
 ## Building from source
 
-You need [VitaSDK](https://vitasdk.org) in its softfp version (`sdk-vita_softfp-snapshot` in [vitasdk/autobuilds](https://github.com/vitasdk/autobuilds/releases)), as the game's code is softfp, and `InfinityBlade_Vita_v1.0.1_relink.zip` from the [Releases](../../releases) page, unpacked. It has the iOS loader as a library (its source is not published), the other libraries the port links and vitaGL's source.
+You need [VitaSDK](https://vitasdk.org) in its softfp version (`sdk-vita_softfp-snapshot` in [vitasdk/autobuilds](https://github.com/vitasdk/autobuilds/releases)), as the game's code is softfp, and `InfinityBlade_Vita_v1.0.2_relink.zip` from the [Releases](../../releases) page, unpacked. It has the iOS loader as a library (its source is not published), the other libraries the port links and vitaGL's source.
 
 ```
 export VITASDK=$HOME/vitasdk
 export PATH=$VITASDK/bin:$PATH
 mkdir build && cd build
-cmake -DIOSLOADER_DIR=$HOME/InfinityBlade_Vita_v1.0.1_relink ..
+cmake -DIOSLOADER_DIR=$HOME/InfinityBlade_Vita_v1.0.2_relink ..
 make
 ```
 
@@ -88,9 +88,9 @@ With the Vita's IP set once (`cmake -DVITA_IP=<the IP VitaShell shows> ..`, with
 
 ### Publishing a new version
 
-1. Raise `PORT_VERSION` in `src/config.h` and `VITA_VERSION` in `CMakeLists.txt` (`"1.0.1"` and `"01.01"`, ...) and update the start-up screen's credit (`game_art/credit.png`).
+1. Raise `PORT_VERSION` in `src/config.h` and `VITA_VERSION` in `CMakeLists.txt` (`"1.0.2"` and `"01.02"`, ...) and update the start-up screen's credit (`game_art/credit.png`).
 2. Build, then copy `build/InfinityBlade.vpk` to `release/InfinityBlade.vpk`.
-3. Commit, tag it (`v1.0.1`, `v1.1`, ...) and publish a GitHub release with that tag, the release zip and the relink kit. Don't mark it as a pre-release: the auto-updater doesn't see those.
+3. Commit, tag it (`v1.0.2`, `v1.1`, ...) and publish a GitHub release with that tag, the release zip and the relink kit. Don't mark it as a pre-release: the auto-updater doesn't see those.
 
 The auto-updater reads the latest release's tag and downloads `release/InfinityBlade.vpk` at that tag through api.github.com (the Vita cannot make secure connections to GitHub's release file servers).
 
@@ -105,6 +105,7 @@ The auto-updater reads the latest release's tag and downloads `release/InfinityB
 | `src/achievements.c` | The game's achievements as PS Vita trophies |
 | `src/updater.c`, `src/update_util.c`, `src/update_certs.h` | The auto-updater: checks GitHub, asks, downloads and prepares a new version |
 | `src/updater_helper.c`, `src/update_promoter.h` | The "Infinity Blade Updater" app that installs it and starts the game again |
+| `src/startup.c` | The start: the intro video's end, the loading screen after it, and starting without a button |
 | `src/render_thread.c` | The game's own drawing thread, switched on |
 | `src/ue3.c` | Reads the game's Unreal Engine 3 objects |
 | `rebase/rebase_1.4.3.bin` | Where the 1.4.3 code holds addresses, so the loader can move it |
@@ -138,6 +139,6 @@ If you are a rights holder and have a concern about this project, please open an
 - kubridge by TheOfficialFloW and bythos14 (plugin, installed separately)
 - [NoTrpDrm](https://github.com/Rinnegatamante/NoTrpDrm) by Rinnegatamante (plugin, installed separately, for trophies)
 
-vitaGL, vitaShaRK, SceShaccCgExt and pthread-embedded can be changed and the port linked again with them: `InfinityBlade_Vita_v1.0.1_relink.zip`, beside each release, has the sources, the iOS loader as a library and the steps. The full licence texts are in `licenses/`.
+vitaGL, vitaShaRK, SceShaccCgExt and pthread-embedded can be changed and the port linked again with them: `InfinityBlade_Vita_v1.0.2_relink.zip`, beside each release, has the sources, the iOS loader as a library and the steps. The full licence texts are in `licenses/`.
 
 The port's own code is released under the MIT licence (`LICENSE`).

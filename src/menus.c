@@ -5,11 +5,14 @@
  *  - Menus of buttons: left and right stay in the row, up and down go to the nearest one. The highlight shows from
  *    the start on the harmless or usual choice, and a menu seen again has it where it was. A finger puts it out, and the
  *    next button or stick used brings it back on what was touched last.
- *    Its words turn orange, or it is drawn a little larger.
+ *    Its words turn the game's orange; what has none gets an orange frame. Never larger, never moved.
  *  - The options and the save slots: up and down move the list (the row at the top is the one in use), confirm
  *    presses its button or tick, left and right move its slider.
- *  - The store and the inventory: up and down choose the item (the list slides there, scroll_row), left and right the
- *    button, L and R the kind of item.
+ *  - The store and the inventory: up and down choose the item (the list slides there, scroll_row), L and R the kind of
+ *    item, and confirm equips or buys it (its name is lit). It never sells: SELL is on the same button as BUY, and with more
+ *    than one of an item the game sells at once, without asking. Right goes over to the item's own buttons (SELL,
+ *    the mastery, COMPARE), and from there each way leads to what is that way; left is the item again. Left of the item, and
+ *    above the first one, is the button to the other of the two screens.
  *  - The arena's shop: up and down choose the item to upgrade, as do L and R (its kinds of item); left and right go
  *    round the buttons and the lists' arrows, and on the upgrades' arrows up and down choose among those.
  *  - The results after a fight: confirm turns the page, until the D-pad is used. */
@@ -54,6 +57,7 @@ static void tap(float x, float y) {
     queue[queued].x = x, queue[queued].y = y, queued++;
 }
 static int held_finger(float *x, float *y);
+void ib_menus_tap_at(float x, float y) { tap(x, y); }
 int ib_menus_tap(float *x, float *y) {
   if (held_finger(x, y))
     return 1;
@@ -102,6 +106,7 @@ static int n_stack;
 /* where the highlight was in the menus under this one */
 static struct {
   uintptr_t scene, focus;
+  int chosen;
 } seen[8];
 
 static int is_open(uintptr_t scene) {
@@ -191,7 +196,7 @@ static void read_menu(uintptr_t top, uintptr_t curl) {
     uint32_t f = ue_rd(ob + O_FLAGS);
     /* on an item worn already (its button is a tick), or one that costs too much, EQUIP, UPGRADE and BUY are off: the
      * highlight stays there all the same. Left out, it went where it couldn't be seen, or to READY, where one more
-     * press started the fight (test 55) */
+     * press started the fight */
     int off = !(f & ACTIVE) && (!strcmp(tag, "EquipButton") || !strcmp(tag, "BuyButton"));
     if ((!(f & ACTIVE) && !off) || (f & HIDDEN) || in(skip, tag) || m.n >= MAX_BTNS)
       continue;
@@ -215,6 +220,13 @@ static void read_menu(uintptr_t top, uintptr_t curl) {
     memcpy(b->tag, tag, sizeof(tag));
     m.n++;
   }
+  /* the arena's shop without READY: it has been pressed, and the fight is on its way. With it gone the highlight went to
+   * UPGRADE, and a second press bought the item */
+  int ready = 0;
+  for (int i = 0; i < m.n; i++)
+    ready |= !strcmp(m.b[i].tag, "MpReadyBttn");
+  if (m.shop && !ready)
+    m.n = 0, memset(m.arrow, 0, sizeof(m.arrow));
 }
 static btn *button(uintptr_t ob) {
   for (int i = 0; i < m.n; i++)
@@ -247,29 +259,29 @@ static int list_slides(void) {
 }
 /* the row above (-1) or below (1), by the game's own scrolling. A finger's drag can't be used: MobileMenuList.OnTouch
  * throws the list on by the speed of the last 4 moves however long the finger then rests, and one press went from the
- * first save slot to the last (test 54). So its Movement, what a drag leaves behind, is given just the one row's height:
+ * first save slot to the last. So its Movement, what a drag leaves behind, is given just the one row's height:
  * UpdateScroll slides there (EaseOut) and stops on it, with the wheel's sound. From there while one is under way.
  * The items' list too, instead of a tap on the next one: the tap moved nothing until it was lifted, 0.1 s on; one made
- * while the list still slid stopped it short; and a press during another's tap was lost (test 57: laggy, glitchy) */
+ * while the list still slid stopped it short; and a press during another's tap was lost */
 #define SLIDE 0.2f /* seconds */
-static void scroll_row(int d) {
+static int scroll_row(int d) { /* 0 past the first or the last */
   static uintptr_t list;
   static int to;
   int it = ue_prop(m.list, "Items"), se = ue_prop(m.list, "SelectedItem"), mo = ue_prop(m.list, "Movement"),
       dr = ue_prop(m.list, "Drag");
   if (it < 0 || se < 0 || mo < 0 || dr < 0 || (ue_rd(m.list + dr) & 1)) /* a finger is on it (Drag.bIsDragging) */
-    return;
+    return 1;
   uintptr_t items = ue_rd(m.list + it), mv = m.list + mo; /* bIsMoving, OrigSelectedItem (Index, Offset), FullMovement,
                                                              TotalTime, CurrentTime */
   int n = (int)ue_rd(m.list + it + 4), at = (int)ue_rd(m.list + se), moving = ue_rd(mv) & 1;
   float off = ue_rdf(m.list + se + 4), way = 0;
   if (!ue_ok(items) || n <= 0 || n > 512 || at < 0 || at >= n)
-    return;
+    return 1;
   int from = moving && list == m.list && to >= 0 && to < n && row_shows(items, to) ? to : at, next = from + d;
   while (next >= 0 && next < n && !row_shows(items, next))
     next += d;
   if (next < 0 || next >= n)
-    return; /* the first or the last */
+    return 0;
   for (int i = at; i != next; i += next > at ? 1 : -1) { /* down: past each row left behind; up: each row come to */
     int k = next > at ? i : i - 1;
     if (k != at && !row_shows(items, k))
@@ -277,7 +289,7 @@ static void scroll_row(int d) {
     uintptr_t r = ue_rd(items + 4 * k);
     int h = ue_ok(r) ? ue_prop(r, "Height") : -1, high = h < 0 ? 0 : (int)ue_rd(r + h);
     if (high <= 0 || high > 544)
-      return;
+      return 1;
     way += next > at ? (float)high : -(float)high;
   }
   list = m.list, to = next;
@@ -293,23 +305,23 @@ static void scroll_row(int d) {
   static int said;
   if (said++ < 60)
     ios_log("[menus] the list slides: from %d to %d of %d, %.0f pixels", at + 1, next + 1, n, (double)way);
+  return 1;
 }
-/* -- the highlight, lit as Falling Fred's is, never dimmed (dimmed, it looked switched off, as the game
- * draws a touched button and one that is off at the same half brightness): the words turn the game's own orange (a
- * button's caption, a setting's name, an item's name in the results); a button with no words, or white ones on an
- * orange picture, is drawn a quarter larger (12% was too little to see, test 54). What was there is put back when it moves on, if its menu is still open and the
- * game hasn't changed it since */
-#define ORANGE 0xffc850u /* R G B; an FColor in memory has blue first. The engine shows it as 255,149,20 */
-#define LARGER 1.25f
+/* -- the highlight, one style for everything and never dimmed (dimmed, it looked switched off, as the game draws a touched
+ * button and one that is off at the same half brightness): the words turn the game's own orange (a button's caption, a
+ * setting's name, the item's name, a skill's name and number), and what has no words, or white ones on an orange
+ * picture, or is off, gets a frame of that orange (main.c's frame_at). What was there is put back when it moves on, if its
+ * menu is still open */
+#define ORANGE 0xffc850u /* R G B; an FColor in memory has blue first. The engine shows it as 255,149,20: the frame's own */
+#define WHITE 0xffffffffu
 static const char *const orange[] = {"CompareBttn", "RebalanceStatPoints", NULL};
 static struct {
   uintptr_t ob, scene;
-  int row;         /* it belongs to a row of the scene's list: it stays as long as the list */
-  uintptr_t words; /* where its words' colour is, 0 for none */
-  uint32_t was;
-  int n; /* its place and size, made larger: 4 numbers, 6 for a skill point's button, with its picture's own size */
-  uintptr_t at[6];
-  float own[6], wrote[6];
+  int row;            /* it belongs to a row of the scene's list: it stays as long as the list */
+  uintptr_t words[2]; /* where its words' colours are, 0 for none */
+  uint32_t was[2];
+  int name; /* the item's name: always white of itself, whatever is read while the game draws its parts */
+  float frame[4], alpha; /* with no words: what is framed, and how much its menu shows */
 } lit;
 static int still_there(uintptr_t ob, uintptr_t scene) {
   uintptr_t od;
@@ -322,13 +334,9 @@ static int still_there(uintptr_t ob, uintptr_t scene) {
   return lit.row;
 }
 static void unlight(void) {
-  if (lit.ob && still_there(lit.ob, lit.scene)) {
-    if (lit.words)
-      ue_wr(lit.words, lit.was);
-    for (int i = 0; i < lit.n; i++)
-      if (ue_rdf(lit.at[i]) == lit.wrote[i])
-        ue_wrf(lit.at[i], lit.own[i]);
-  }
+  if (lit.ob && still_there(lit.ob, lit.scene))
+    for (int i = 0; i < 2 && lit.words[i]; i++)
+      ue_wr(lit.words[i], lit.was[i]);
   memset(&lit, 0, sizeof(lit));
 }
 /* a colour property of one of ob's own texts, or of ob itself (`text` NULL) */
@@ -338,60 +346,96 @@ static uintptr_t colour(uintptr_t ob, const char *text, const char *prop) {
   int c = ue_ok(t) ? ue_prop(t, prop) : -1;
   return c >= 0 ? t + c : 0;
 }
-/* where the colour of the button's (or the row's) own words is, 0 when it shows none now */
-static uintptr_t words_of(uintptr_t ob, btn *b) {
-  if (!b)
-    return colour(ob, "Caption", "TextColor");
-  if (ue_is(ob, "SwordBattleResultsBttnXpBar"))
-    return colour(ob, "DrawItemName", "TextColor");
-  if (ue_is(ob, "SwordScaleButton") && !in(orange, b->tag)) {
-    int c = ue_prop(ob, "Caption");
-    if (c >= 0 && (int)ue_rd(ob + c + 4) > 1) /* its letters, the last one's end included */
-      return colour(ob, NULL, "CaptionColor");
+/* a name with a number beside it ("STEEL SWORD x2") is drawn in its styles' colours, the first one's for the name: where that is
+ * (SwordDrawTextComposite's Styles, each with its own TextColor) */
+static uintptr_t style_colour(uint32_t is) { /* is: the colour it has now */
+  int at = ue_prop(m.scene, "TextItemName");
+  uintptr_t t = at >= 0 ? ue_rd(m.scene + at) : 0;
+  int st = ue_ok(t) ? ue_prop(t, "Styles") : -1;
+  uintptr_t d = st >= 0 && (int)ue_rd(t + st + 4) > 0 ? ue_rd(t + st) : 0;
+  for (int i = 0; ue_ok(d) && i < 4; i++)
+    if (ue_rd(d + 4 * i) == is)
+      return d + 4 * i;
+  return 0;
+}
+/* a skill to raise: its name and its number, beside it (HealthLevelBttn's are HealthStatInfo's) */
+static uintptr_t skill_words(const btn *b, const char *text) {
+  char tag[32], other[32];
+  uintptr_t od;
+  strcpy(tag, b->tag);
+  char *end = strstr(tag, "LevelBttn");
+  if (!end || end[9]) /* the ones for ten at once are framed */
+    return 0;
+  strcpy(end, "StatInfo"); /* one letter shorter */
+  int n = objects(m.scene, &od);
+  for (int i = 0; i < n; i++) {
+    uintptr_t ob = ue_rd(od + 4 * i);
+    if (!ue_ok(ob))
+      continue;
+    ue_str(ob + O_TAG, other, sizeof(other));
+    if (!strcmp(tag, other))
+      return colour(ob, text, "TextColor");
   }
   return 0;
 }
-static void light(uintptr_t ob) {
-  btn *b = ob ? button(ob) : NULL;
-  /* EQUIP loses its word where it becomes the tick, and gets it back: lit the other way from then on */
-  uintptr_t words = ob ? words_of(ob, b) : 0;
-  int large = b && (!words || b->off); /* a word that is off is drawn dim: larger as well */
-  if (lit.ob != ob || (ob && (lit.scene != m.scene || lit.words != words || (lit.n > 0) != large))) {
+/* the store's one button is SELL now, not BUY: SwordItemStoreScene.UpdateDisplayedItem gives it its third picture for that */
+static int sells(const btn *b) {
+  int im = !strcmp(b->tag, "BuyButton") ? ue_prop(b->ob, "CurrentImage") : -1;
+  return im >= 0 && ue_rd(b->ob + im) == 2;
+}
+/* where the colours of the button's own words are; none when it shows none now */
+static void words_of(const btn *b, uintptr_t w[2]) {
+  w[0] = w[1] = 0;
+  if (ue_is(b->ob, "SwordBattleResultsBttnXpBar"))
+    w[0] = colour(b->ob, "DrawItemName", "TextColor");
+  else if (ue_is(b->ob, "SwordInventoryBttnLevel"))
+    w[0] = skill_words(b, "DrawText"), w[1] = skill_words(b, "PlayerStatText");
+  else if (ue_is(b->ob, "SwordScaleButton") && !in(orange, b->tag) && !b->off && !sells(b)) { /* SELL is red: orange words were lost on it */
+    int c = ue_prop(b->ob, "Caption");
+    if (c >= 0 && (int)ue_rd(b->ob + c + 4) > 1) /* its letters, the last one's end included */
+      w[0] = colour(b->ob, NULL, "CaptionColor");
+  }
+}
+/* b: a button; row: else a row of the options; item: else the item chosen in the list. None: nothing is lit */
+static void light(const btn *b, uintptr_t row, int item) {
+  uintptr_t ob = b ? b->ob : row ? row : item ? m.scene : 0, w[2] = {0, 0};
+  if (b)
+    words_of(b, w);
+  else if (row)
+    w[0] = colour(row, "Caption", "TextColor");
+  else if (item)
+    w[0] = colour(m.scene, "TextItemName", "TextColor"), w[1] = style_colour(WHITE);
+  if (item && !b && !row && lit.name && lit.ob == ob && lit.words[0] == w[0])
+    w[1] = lit.words[1] ? lit.words[1] : w[1]; /* it is orange by now, not white */
+  if (lit.ob != ob || (ob && (lit.scene != m.scene || lit.words[0] != w[0] || lit.words[1] != w[1]))) {
     unlight();
     if (!ob)
       return;
-    lit.ob = ob, lit.scene = m.scene, lit.row = !b, lit.words = words;
-    if (words)
-      lit.was = ue_rd(words);
-    if (large) {
-      for (; lit.n < 4; lit.n++)
-        lit.at[lit.n] = ob + O_RECT + 4 * lit.n;
-      int size = ue_is(ob, "SwordInventoryBttnLevel") ? ue_prop(ob, "ImageSize") : -1;
-      if (size >= 0)
-        lit.at[4] = ob + size, lit.at[5] = ob + size + 4, lit.n = 6;
-      for (int i = 0; i < lit.n; i++)
-        lit.wrote[i] = lit.own[i] = ue_rdf(lit.at[i]);
-    }
+    lit.ob = ob, lit.scene = m.scene, lit.row = !b, lit.name = !b && !row;
+    for (int i = 0; i < 2; i++)
+      lit.words[i] = w[i], lit.was[i] = lit.name ? WHITE : w[i] ? ue_rd(w[i]) : 0;
   }
   if (!ob)
     return;
-  if (lit.words) {
-    uint32_t c = ue_rd(lit.words), to = (lit.was & 0xff000000u) | ORANGE;
-    if (c != to) {
-      lit.was = c; /* the game gave it a new colour */
-      ue_wr(lit.words, (c & 0xff000000u) | ORANGE);
+  for (int i = 0; i < 2 && lit.words[i]; i++) {
+    uint32_t c = ue_rd(lit.words[i]);
+    if (c != ((lit.was[i] & 0xff000000u) | ORANGE)) {
+      if (!lit.name)
+        lit.was[i] = c; /* the game gave it a new colour */
+      ue_wr(lit.words[i], (c & 0xff000000u) | ORANGE);
     }
   }
-  for (int i = 0; i < lit.n; i++) { /* the game moved or sized it: larger from there */
-    float is = ue_rdf(lit.at[i]);
-    if (is != lit.wrote[i])
-      lit.own[i] = is;
-  }
-  for (int i = 0; i < lit.n; i++) {
-    float v = i < 2 ? lit.own[i] - lit.own[i + 2] * (LARGER - 1) / 2 : lit.own[i] * LARGER;
-    if (v != lit.wrote[i])
-      ue_wrf(lit.at[i], lit.wrote[i] = v);
-  }
+  lit.alpha = 0;
+  if (lit.words[0] || !b)
+    return;
+  int so = ue_prop(m.scene, "Opacity");
+  memcpy(lit.frame, b->r, sizeof(lit.frame));
+  lit.alpha = ue_rdf(b->ob + O_OPACITY) * (so >= 0 ? ue_rdf(m.scene + so) : 1);
+}
+int ib_menus_frame(float r[4], float *alpha) {
+  memcpy(r, lit.frame, sizeof(lit.frame));
+  *alpha = lit.alpha;
+  return lit.ob && lit.alpha > 0;
 }
 
 static void set_focus(btn *b) {
@@ -399,6 +443,16 @@ static void set_focus(btn *b) {
   if (b)
     memcpy(focus_r, b->r, sizeof(focus_r));
 }
+
+/* the item's own button that confirm presses while the list is used: EQUIP, or BUY when it isn't owned. Never SELL */
+static btn *item_button(void) {
+  for (int i = 0; i < m.n; i++)
+    if (!m.b[i].off && !sells(&m.b[i]) && (!strcmp(m.b[i].tag, "EquipButton") || !strcmp(m.b[i].tag, "BuyButton")))
+      return &m.b[i];
+  return NULL;
+}
+/* not stopped on by the D-pad: EQUIP and BUY, as confirm on the item is theirs, and what is off */
+static int idle(const btn *b) { return m.kind == ITEMS && (b->off || b == item_button()); }
 
 /* the button that takes the highlight when the one that had it is gone: one now in the same place, the usual
  * choice, or the first */
@@ -408,6 +462,11 @@ static void find_focus(void) {
     return;
   }
   btn *b = button(focus);
+  if (m.kind == ITEMS && !(b && chosen && !idle(b))) { /* the item in the list */
+    chosen = 0;
+    set_focus(item_button());
+    return;
+  }
   if (b && chosen) {
     memcpy(focus_r, b->r, sizeof(focus_r));
     return;
@@ -423,10 +482,15 @@ static void find_focus(void) {
   }
   /* not the player's yet: the usual choice, as soon as it shows (menus slide in) */
   btn *now = b;
+  if (now && !strcmp(now->tag, "DeleteBttn"))
+    now = NULL; /* never deleted by a press too many: the player goes to it */
   chosen = 0, b = NULL;
+  /* the arena's fight lost: Play Again first, not Exit To Campaign (the same two buttons as in the campaign, where
+   * ReplayBattle fights the same enemy again; bIsSurvivalMode is its class's only flag) */
+  int sv = !strcmp(m.cls, "SwordBattleLossScene") ? ue_prop(m.scene, "bIsSurvivalMode") : -1, again = sv >= 0 && (ue_rd(m.scene + sv) & 1);
   int best = 0;
   for (int i = 0; i < m.n; i++) {
-    int k = in(first, m.b[i].tag);
+    int k = again && !strcmp(m.b[i].tag, "RestartLevel") ? 1 : in(first, m.b[i].tag);
     if (k && (!best || k < best))
       best = k, b = &m.b[i];
   }
@@ -435,17 +499,20 @@ static void find_focus(void) {
     focus = 0;
     return;
   }
-  set_focus(b ? b : now ? now : &m.b[0]);
+  if (!b && !now)
+    for (int i = 0; i < m.n && !now; i++)
+      now = strcmp(m.b[i].tag, "DeleteBttn") ? &m.b[i] : NULL;
+  set_focus(b ? b : now);
 }
 
-/* from the highlighted button to the next that way */
-static void move(int dx, int dy) {
+/* from the highlighted button to the next that way; in the store and the inventory only on its own side of the screen */
+static int move(int dx, int dy) {
   float *a = focus_r;
   btn *best = NULL;
   float cost = 1e9f;
   for (int i = 0; i < m.n; i++) {
     btn *b = &m.b[i];
-    if (b->ob == focus)
+    if (b->ob == focus || idle(b) || (m.kind == ITEMS && (b->r[0] < 460) != (a[0] < 460)))
       continue;
     float ax = a[0] + a[2] / 2, ay = a[1] + a[3] / 2, bx = b->r[0] + b->r[2] / 2, by = b->r[1] + b->r[3] / 2;
     float gx = fmaxf(0, fmaxf(a[0], b->r[0]) - fminf(a[0] + a[2], b->r[0] + b->r[2]));
@@ -469,6 +536,27 @@ static void move(int dx, int dy) {
   }
   if (best)
     set_focus(best), chosen = 1;
+  return best != NULL;
+}
+/* the store and the inventory: the items, their own buttons on the right, and the other screen's button at the top left */
+static void items_step(int dx, int dy) {
+  btn *f = chosen ? button(focus) : NULL;
+  if (f) {
+    if (focus_r[0] < 460 ? dx > 0 || dy > 0 : dx < 0)
+      chosen = 0; /* the item again */
+    else
+      move(dx, dy);
+    return;
+  }
+  if (dy && (scroll_row(dy) || dy > 0))
+    return;
+  for (int i = 0; i < m.n; i++) { /* right: the one nearest the top; left, or up from the first item: the other screen's */
+    btn *b = &m.b[i];
+    if (!idle(b) && (b->r[0] >= 460) == (dx > 0) && (!f || b->r[1] < f->r[1]))
+      f = b;
+  }
+  if (f)
+    set_focus(f), chosen = 1;
 }
 /* the arena's shop: the next or previous item in one of its two lists, by a tap on that list's own arrow (there only
  * while there is one that way: SwordMpEquipScene.UpdateArrowBttns) */
@@ -477,12 +565,11 @@ static void shop_step(int upgrades, int d) {
   if (a[0] > 0)
     tap(a[0], a[1]);
 }
-/* the item screens' buttons in turn: left and right go round them, from top to bottom and left to right; the arena's
- * shop's from left to right, and from top to bottom where two are in line */
+/* the arena's shop's buttons in turn, from left to right, and from top to bottom where two are in line */
 static void turn(int d) {
   int k = -1, best = -1;
   float bk = 0;
-#define KEY(b) (m.shop ? (b)->r[0] * 4 + (b)->r[1] : (b)->r[1] * 4 + (b)->r[0])
+#define KEY(b) ((b)->r[0] * 4 + (b)->r[1])
   btn *f = button(focus);
   if (!f)
     return;
@@ -605,8 +692,8 @@ static void press(uint32_t b) {
   dpad_used = 1;
   if (m.kind == OPTIONS) {
     if (!strcmp(m.cls, "SwordSaveGameScene")) {
-      if (dy) /* its arrows are covered here (TouchProtect) */
-        scroll_row(dy);
+      if (dy) /* its arrows are covered here (TouchProtect); another slot: START again, never DELETE by itself */
+        scroll_row(dy), chosen = 0;
       else if (!focus)
         find_focus();
       else
@@ -641,15 +728,7 @@ static void press(uint32_t b) {
     turn(dx);
     return;
   } else if (m.kind == ITEMS) {
-    if (dy) { /* the item above or below the chosen one */
-      scroll_row(dy);
-      chosen = 0; /* another item: the highlight is on its EQUIP or BUY again. Left on the corner's button, the next
-                     press went from the inventory to the store (test 56) */
-      return;
-    }
-    if (!focus)
-      find_focus();
-    turn(dx);
+    items_step(dx, dy);
     return;
   }
   if (!focus) { /* the highlight shows first */
@@ -685,14 +764,15 @@ int ib_menus_heal(float *x, float *y) {
     uintptr_t ob = ue_rd(od + 4 * i);
     if (!ue_ok(ob) || !ue_is(ob, "SwordHealthPotionBttn") || (ue_rd(ob + O_FLAGS) & HIDDEN))
       continue;
-    /* the button does nothing with no potion left, or in full health (SwordHealthPotionBttn.OnTouch) */
+    /* pressed in full health or with no potion left too: the game then plays its warning sound, as it does for a finger
+     * (SwordHealthPotionBttn.OnTouch). Nothing at all happening looked like a broken button */
     int pl = ue_prop(ob, "SwordPlayer");
     uintptr_t p = pl >= 0 ? ue_rd(ob + pl) : 0;
     int left = ue_ok(p) ? ue_prop(p, "CurrentHealthPotions") : -1, hp = ue_ok(p) ? ue_prop(p, "Health") : -1,
         top = ue_ok(p) ? ue_prop(p, "HealthMax") : -1;
-    if (left >= 0 && hp >= 0 && top >= 0 &&
-        ((int)ue_rd(p + left) <= 0 || (int)ue_rd(p + hp) >= (int)ue_rd(p + top)))
-      return 0;
+    static int said;
+    if (left >= 0 && hp >= 0 && top >= 0 && said++ < 40)
+      ios_log("[menus] the health potion: %d left, health %d of %d", (int)ue_rd(p + left), (int)ue_rd(p + hp), (int)ue_rd(p + top));
     float r[4];
     ib_menus_rect(ob, m.scene, r);
     *x = r[0] + r[2] / 2, *y = r[1] + r[3] / 2;
@@ -760,6 +840,7 @@ int ib_menus_words(uintptr_t scene) {
   return 1;
 }
 
+int ib_menus_picked(void) { return m.scene && focus && chosen; }
 int ib_menus_confirm(float *x, float *y) {
   if (!confirm_scene_ok || kinds.button) /* or L or R holds the bar open: one finger at a time */
     return -1;
@@ -772,10 +853,13 @@ int ib_menus_confirm(float *x, float *y) {
     *x = lr[0] + 740, *y = lr[1] + 47; /* the row's button or tick (Left 700, Top 15 of 640, 80 wide) */
     return 1;
   }
+  if (m.kind == OPTIONS && list_slides())
+    return -1; /* the save slots: which one is started isn't settled yet */
   btn *b = button(focus);
   if (!b)
-    return 0;
-  chosen = 1; /* pressed: it stays there, for a second skill point or the next upgrade */
+    return m.kind == ITEMS || m.shop ? -1 : 0;
+  if (m.kind != ITEMS)
+    chosen = 1; /* pressed: it stays there, for a second skill point or the next upgrade */
   if (b->off)
     return -1;
   *x = b->r[0] + b->r[2] / 2, *y = b->r[1] + b->r[3] / 2;
@@ -826,13 +910,13 @@ void ib_menus_poll(uintptr_t top, uintptr_t st, int n, uintptr_t curl, int start
   if (m.scene != was) {
     if (was) { /* kept for when it is on top again */
       memmove(seen + 1, seen, sizeof(seen) - sizeof(seen[0]));
-      seen[0].scene = was, seen[0].focus = focus;
+      seen[0].scene = was, seen[0].focus = focus, seen[0].chosen = chosen;
     }
     focus = 0, chosen = 0, dpad_used = 0, queued = 0, tap_step = 0, kinds.button = 0, kinds.down = 0;
     for (int i = 0; i < 8 && m.scene; i++)
       if (seen[i].scene == m.scene && button(seen[i].focus)) {
         set_focus(button(seen[i].focus));
-        chosen = 1;
+        chosen = m.kind != ITEMS || seen[i].chosen;
         break;
       }
     if (pad.buttons & confirm)
@@ -877,7 +961,16 @@ void ib_menus_poll(uintptr_t top, uintptr_t st, int n, uintptr_t curl, int start
   if (m.shop && fresh && !queued)
     shop_step(1, fresh & SCE_CTRL_LTRIGGER ? -1 : 1);
 
-  light(by_touch ? 0 : m.kind == OPTIONS && strcmp(m.cls, "SwordSaveGameScene") ? row() : focus);
+  int options = m.kind == OPTIONS && strcmp(m.cls, "SwordSaveGameScene"), item = m.kind == ITEMS && !chosen;
+  light(by_touch || options || item ? NULL : button(focus), by_touch || !options ? 0 : row(), !by_touch && item);
+  uintptr_t name = m.kind == ITEMS && !lit.name ? colour(m.scene, "TextItemName", "TextColor") : 0;
+  if (name) { /* the game, drawing it when it was put back, may have put the orange in again */
+    uintptr_t first = style_colour(0xff000000u | ORANGE);
+    if (ue_rd(name) == (0xff000000u | ORANGE))
+      ue_wr(name, WHITE);
+    if (first)
+      ue_wr(first, WHITE);
+  }
 }
 
 /* a finger puts the highlight out, and it comes back on what was touched last */
@@ -886,7 +979,7 @@ int ib_menus_finger(float x, float y, int down) {
   for (int i = 0; m.scene && down && i < m.n; i++) {
     float *r = m.b[i].r;
     if (x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
-      set_focus(&m.b[i]), chosen = 1;
+      set_focus(&m.b[i]), chosen = m.kind != ITEMS; /* a finger's SELL isn't the next press's too */
   }
   return 0; /* the tap stays the game's */
 }

@@ -19,7 +19,7 @@ static const uint32_t barriers[] = {0x544a4, 0x544c0, 0x544da};
 static uintptr_t is_on, lag;
 
 /* two bytes of the game's code; the words around them hold addresses the loader has moved, so they are read first */
-static int patch2(uintptr_t at, uint16_t old, uint16_t new_) {
+int ib_patch2(uintptr_t at, uint16_t old, uint16_t new_) {
   uintptr_t w = at & ~3u;
   int up = (at & 2) ? 16 : 0;
   uint32_t was = *(volatile uint32_t *)w, now = (was & ~(0xffffu << up)) | (uint32_t)new_ << up;
@@ -41,8 +41,8 @@ void ib_render_thread_install(uintptr_t slide) {
    * it: full ones (dsb sy), or it could read a command before it is there */
   int done = 1;
   for (int i = 0; i < 3; i++)
-    done = done && patch2(barriers[i] + slide + 2, 0x8f4e, 0x8f4f);
-  if (!done || !patch2(count, 0x2101, 0x2103)) {
+    done = done && ib_patch2(barriers[i] + slide + 2, 0x8f4e, 0x8f4f);
+  if (!done || !ib_patch2(count, 0x2101, 0x2103)) {
     ios_log("[render] the game's code couldn't be changed: its own thread draws, as on the iPhone");
     return;
   }

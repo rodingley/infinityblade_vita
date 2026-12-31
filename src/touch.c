@@ -76,11 +76,17 @@ void ib_touch_poll(uintptr_t pi) {
 static float off_middle(float x, float y) { return (x - 480) * (x - 480) + (y - 272) * (y - 272); }
 
 int ib_touch_circle(float *x, float *y) {
+  *x = 480, *y = 272;
+  return ib_touch_circle_near(x, y);
+}
+int ib_touch_circle_near(float *x, float *y) {
   float best = 1e9f;
   int k = -1;
-  for (int i = 0; i < n; i++)
-    if (off_middle(c[i].x, c[i].y) < best)
-      best = off_middle(c[i].x, c[i].y), k = i;
+  for (int i = 0; i < n; i++) {
+    float d2 = (c[i].x - *x) * (c[i].x - *x) + (c[i].y - *y) * (c[i].y - *y);
+    if (d2 < best)
+      best = d2, k = i;
+  }
   if (k < 0)
     return 0;
   *x = c[k].x, *y = c[k].y;
@@ -156,4 +162,29 @@ int ib_touch_treasure(float *x, float *y) {
   if (found && said < 40)
     ios_log("[touch]   the nearest at %.0f,%.0f", (double)*x, (double)*y);
   return found;
+}
+
+/* In a fight the game takes a circle as tapped the moment a finger goes down on it (its swipe zones have
+ * SwordHudMain.OnProcessInput_ProcessWorldTouch), and the look stick's finger goes down in the middle of the screen: it goes
+ * down beside anything that can be tapped */
+int ib_touch_look(float *x, float *y) {
+  static const short at[][2] = {{480, 272}, {330, 272}, {630, 272}, {480, 162}, {480, 382}, {330, 162}, {630, 162}, {330, 382}, {630, 382}};
+  float tx = 0, ty = 0;
+  int treasure = ib_touch_treasure(&tx, &ty);
+  for (unsigned k = 0; k < sizeof(at) / sizeof(at[0]); k++) {
+    float px = at[k][0], py = at[k][1];
+    int free = !treasure || fabsf(px - tx) > 70 || fabsf(py - ty) > 70;
+    for (int i = 0; free && i < n; i++) /* 30 pixels to spare: the view can still be turning */
+      free = fabsf(px - c[i].x) > c[i].w / 2 + 30 || fabsf(py - c[i].y) > c[i].h / 2 + 30;
+    if (!free)
+      continue;
+    static int said;
+    if (k && said < 12) {
+      said++;
+      ios_log("[touch] looking around from %.0f,%.0f: something to tap is in the middle", (double)px, (double)py);
+    }
+    *x = px, *y = py;
+    return 1;
+  }
+  return 0;
 }
